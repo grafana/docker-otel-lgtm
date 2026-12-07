@@ -4,14 +4,13 @@
     "config:best-practices",
     "customManagers:dockerfileVersions",
     "customManagers:githubActionsVersions",
-    "helpers:pinGitHubActionDigestsToSemver",
-    "github>grafana/flint#v0.22.14"
+    "helpers:pinGitHubActionDigestsToSemver"
   ],
   branchPrefix: "grafanarenovatebot/",
   dependencyDashboard: true,
   platformCommit: "enabled",
   automerge: true,
-  ignorePaths: [],
+  ignorePaths: [".mise/locks/**"],
   ignorePresets: [":ignoreModulesAndTests"],
   ignoreUnstable: true,
   mise: {
@@ -22,7 +21,10 @@
       matchPackageNames: ["jdx/hk"],
       groupName: "hk",
       separateMajorMinor: false,
-      separateMinorPatch: false
+      separateMinorPatch: false,
+      schedule: ["* 0-3 * * 1"],
+      timezone: "UTC",
+      updateNotScheduled: false
     },
     {
       matchPackageNames: ["open-telemetry/opentelemetry-collector-releases"],
@@ -78,9 +80,55 @@
       enabled: false
     },
     {
-      matchPackageNames: ["renovate"],
+      matchDepNames: [
+        "actionlint",
+        "aqua:grafana/flint",
+        "aqua:jonwiggins/xmloxide",
+        "aqua:owenlamont/ryl",
+        "biome",
+        "checkstyle",
+        "dotenv-linter",
+        "editorconfig-checker",
+        "golangci-lint",
+        "google-java-format",
+        "hadolint",
+        "ktlint",
+        "kube-linter",
+        "kubeconform",
+        "lychee",
+        "npm:renovate",
+        "pkl",
+        "ruff",
+        "rumdl",
+        "shellcheck",
+        "shfmt",
+        "taplo",
+        "typos",
+        "zizmor"
+      ],
+      groupName: "linters",
+      description: "Only update linter dependencies once a week",
+      schedule: ["* 0-3 * * 1"],
+      timezone: "UTC",
+      updateNotScheduled: false,
+      separateMajorMinor: false
+    },
+    {
+      matchPackageNames: ["jdx/mise"],
+      groupName: "mise",
+      description: "Only update mise once a week",
+      schedule: ["* 0-3 * * 1"],
+      timezone: "UTC",
+      updateNotScheduled: false
+    },
+    {
+      matchManagers: ["mise"],
+      matchDepNames: ["npm:renovate"],
       description: "Only update renovate once a week",
-      schedule: ["before 4am on Monday"],
+      updatePinnedDependencies: true,
+      schedule: ["* 0-3 * * 1"],
+      timezone: "UTC",
+      updateNotScheduled: false
     }
   ],
   schedule: ["* 5-21 * * MON-FRI"],

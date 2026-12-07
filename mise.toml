@@ -24,7 +24,7 @@ kubeconform = "latest"
 lychee = "latest"
 # @yarnpkg/libzip 3.2.2 is npm-signed and matches Yarn's release commit, but
 # was published without provenance; mise's no-downgrade policy otherwise rejects Renovate.
-"npm:renovate" = { version = "latest", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
+"npm:renovate" = { version = "44.252.0", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
 ruff = "latest"
 pkl = "latest"
 rumdl = "latest"
@@ -32,12 +32,12 @@ shellcheck = "latest"
 shfmt = "latest"
 taplo = "latest"
 typos = "latest"
-"aqua:grafana/flint" = "latest"
+"aqua:grafana/flint" = "0.22.15"
 
 
 [tasks."test:unit"]
 description = "Run unit tests"
-run = "bats docker/healthcheck.bats docker/run-otelcol.bats docker/run-all.bats docker/grafana-plugins.bats run-lgtm.bats"
+run = "bats docker/healthcheck.bats docker/entrypoint.bats docker/run-otelcol.bats docker/run-all.bats docker/grafana-plugins.bats run-lgtm.bats"
 
 [tasks."ci"]
 description = "Run all checks (lint + unit tests)"

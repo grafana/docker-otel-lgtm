@@ -89,7 +89,7 @@ jobs:
       attestations: write
       contents: read
       id-token: write
-    uses: grafana/shared-workflows/.github/workflows/sign-and-attest.yml@8eef102d2f5f93bc3d2b26937e7bec29115d81e8 # main
+    uses: grafana/shared-workflows/.github/workflows/sign-and-attest.yml@030bdd10e567ae3cc62533c5b356dd151e96e323 # main
     with:
       # renovate: datasource=github-releases depName=cosign packageName=sigstore/cosign
       cosign-version: v3.1.1
@@ -156,10 +156,10 @@ jobs:
           done
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         env:
           # renovate: datasource=github-releases depName=cosign packageName=sigstore/cosign
-          COSIGN_VERSION: v3.1.4
+          COSIGN_VERSION: v3.1.6
         with:
           cosign-release: ${{ env.COSIGN_VERSION }}
 

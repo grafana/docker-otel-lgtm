@@ -18,7 +18,7 @@
 
 variable "image" {
   type        = string
-  default     = "docker.io/grafana/otel-lgtm:0.41.2"
+  default     = "docker.io/grafana/otel-lgtm:0.42.0"
   description = "otel-lgtm container image"
 }
 

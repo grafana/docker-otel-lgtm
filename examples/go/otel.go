@@ -95,7 +95,7 @@ func setupOTelSDK(ctx context.Context) (shutdown func(context.Context) error, er
 	shutdownFuncs = append(shutdownFuncs, loggerProvider.Shutdown)
 	otel.SetLoggerProvider(loggerProvider)
 
-	err = runtime.Start(runtime.WithMinimumReadMemStatsInterval(time.Second))
+	err = runtime.Start(runtime.WithMinimumRefreshInterval(time.Second))
 	if err != nil {
 		logger.ErrorContext(ctx, "otel runtime instrumentation failed:", slog.Any("error", err))
 	}

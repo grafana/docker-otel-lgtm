@@ -282,6 +282,7 @@
         "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp",
         "go.opentelemetry.io/otel/log",
         "go.opentelemetry.io/otel/metric",
+        "go.opentelemetry.io/otel/metric/x",
         "go.opentelemetry.io/otel/sdk",
         "go.opentelemetry.io/otel/sdk/log",
         "go.opentelemetry.io/otel/sdk/metric",

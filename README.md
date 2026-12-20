@@ -66,6 +66,7 @@ To force `wslc` when multiple runtimes are installed:
 
 ```powershell
 $env:CONTAINER_RUNTIME_OVERRIDE = "wslc"
+./build-lgtm.cmd
 ./run-lgtm
 ```
 

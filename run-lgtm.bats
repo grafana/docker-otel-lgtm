@@ -66,28 +66,37 @@ make_isolated_bin() {
 	done
 }
 
-# Simulate a WSL environment for auto-detection tests.
-# Intercepts grep so that "grep -qi microsoft /proc/version" succeeds.
-# Usage: make_wsl_bin DIR [runtime ...]
+# Replace $dir/grep with a wrapper that fakes /proc/version output.
+# Removes the symlink first so writes never hit the host's grep binary.
+stub_proc_version() {
+	local dir="$1" version_line="$2" real_grep
+	real_grep=$(command -v grep)
+	rm -f "$dir/grep"
+	cat >"$dir/grep" <<SCRIPT
+#!/usr/bin/env bash
+args=()
+saw_proc_version=false
+for arg in "\$@"; do
+	if [[ "\$arg" == */proc/version ]]; then
+		saw_proc_version=true
+	else
+		args+=("\$arg")
+	fi
+done
+if [ "\$saw_proc_version" = true ]; then
+	printf '%s\n' "$version_line" | "$real_grep" "\${args[@]}"
+	exit \$?
+fi
+exec "$real_grep" "\$@"
+SCRIPT
+	chmod +x "$dir/grep"
+}
+
 make_wsl_bin() {
 	local dir="$1"
 	shift
 	make_isolated_bin "$dir" "Linux" "$@"
-	# Replace the real grep with a wrapper that fakes /proc/version for the
-	# Microsoft check, but delegates everything else to the real grep.
-	local real_grep
-	real_grep=$(command -v grep)
-	cat >"$dir/grep" <<SCRIPT
-#!/usr/bin/env bash
-for arg in "\$@"; do
-	if [[ "\$arg" == */proc/version ]]; then
-		echo "Linux version 5.15.167.4-microsoft-standard-WSL2" | "$real_grep" "\${@:1:\$#-1}" -
-		exit \$?
-	fi
-done
-exec "$real_grep" "\$@"
-SCRIPT
-	chmod +x "$dir/grep"
+	stub_proc_version "$dir" "Linux version 5.15.167.4-microsoft-standard-WSL2"
 }
 
 @test "dry-run prints preferred runtime and release-tag image" {
@@ -214,9 +223,9 @@ SCRIPT
 	assert_output_contains 'runtime=container'
 }
 
-
 @test "wslc is not auto-detected on plain Linux" {
 	make_isolated_bin "$TESTDIR/linux-wslc" "Linux" wslc
+	stub_proc_version "$TESTDIR/linux-wslc" "Linux version 6.8.0-generic"
 	cd "$TESTDIR/work" || return 1
 	run env PATH="$TESTDIR/linux-wslc" bash ./run-lgtm.sh latest false --dry-run
 	[ "$status" -eq 1 ]
@@ -240,6 +249,25 @@ SCRIPT
 	[[ "$output" != *'arg=--init'* ]]
 }
 
+@test "dry-run auto-detects wslc.exe under WSL when wslc is absent" {
+	make_wsl_bin "$TESTDIR/wsl-exe" wslc.exe
+	cd "$TESTDIR/work" || return 1
+	run env PATH="$TESTDIR/wsl-exe" bash ./run-lgtm.sh latest false --dry-run
+	[ "$status" -eq 0 ]
+	assert_output_contains 'runtime=wslc.exe'
+	[[ "$output" != *'arg=--init'* ]]
+}
+
+@test "dry-run wslc override resolves wslc.exe under WSL" {
+	make_wsl_bin "$TESTDIR/wsl-exe-ovr" wslc.exe
+	cd "$TESTDIR/work" || return 1
+	run env PATH="$TESTDIR/wsl-exe-ovr" CONTAINER_RUNTIME_OVERRIDE=wslc \
+		bash ./run-lgtm.sh latest false --dry-run
+	[ "$status" -eq 0 ]
+	assert_output_contains 'runtime=wslc.exe'
+	[[ "$output" != *'arg=--init'* ]]
+}
+
 @test "build-lgtm.sh with wslc override builds image with wslc" {
 	cd "$TESTDIR/work" || return 1
 	run env PATH="$BINDIR:$PATH" CONTAINER_RUNTIME_OVERRIDE=wslc \
@@ -249,12 +277,65 @@ SCRIPT
 	grep -Fq 'grafana/otel-lgtm:dev1' "$TESTDIR/wslc.log"
 }
 
-@test "build-lgtm.cmd contains wslc detection and build target" {
+@test "build-lgtm.sh resolves wslc.exe under WSL" {
+	make_wsl_bin "$TESTDIR/build-wsl-exe" wslc.exe
+	cat >"$TESTDIR/build-wsl-exe/wslc.exe" <<SCRIPT
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$TESTDIR/wslc-exe.log"
+exit 0
+SCRIPT
+	chmod +x "$TESTDIR/build-wsl-exe/wslc.exe"
+	cd "$TESTDIR/work" || return 1
+	run env PATH="$TESTDIR/build-wsl-exe" bash ./build-lgtm.sh dev2
+	[ "$status" -eq 0 ]
+	grep -Fq 'build -f docker/Dockerfile' "$TESTDIR/wslc-exe.log"
+	grep -Fq 'grafana/otel-lgtm:dev2' "$TESTDIR/wslc-exe.log"
+}
+
+@test "build-lgtm.cmd supports wslc detection, override, and build target" {
+	grep -Fq 'if defined CONTAINER_RUNTIME_OVERRIDE' "$TESTDIR/work/build-lgtm.cmd"
+	grep -Fq 'if /I "%CONTAINER_RUNTIME_OVERRIDE%"=="wslc"' "$TESTDIR/work/build-lgtm.cmd"
 	grep -Fq 'WHERE /Q wslc' "$TESTDIR/work/build-lgtm.cmd"
 	grep -Fq 'wslc build -f docker/Dockerfile' "$TESTDIR/work/build-lgtm.cmd"
 }
 
 @test "powershell launcher omits --init and rejects OBI for wslc" {
-	grep -Fq 'if (-not $isWslc)' "$TESTDIR/work/run-lgtm.ps1"
-	grep -Fq 'which WSL containers (wslc) does not support' "$TESTDIR/work/run-lgtm.ps1"
+	pwsh_bin=$(command -v pwsh) || skip "pwsh not installed"
+	cd "$TESTDIR/work" || return 1
+	run env PATH="$BINDIR" CONTAINER_RUNTIME_OVERRIDE=wslc \
+		OTEL_COLLECTOR_DEBUG_EXPORTER=true \
+		"$pwsh_bin" -NoProfile -File ./run-lgtm.ps1 -DryRun
+	[ "$status" -eq 0 ]
+	assert_output_contains 'runtime=wslc'
+	[[ "$output" != *'arg=--init'* ]]
+	assert_output_contains 'arg=OTEL_COLLECTOR_DEBUG_EXPORTER=true'
+
+	run env PATH="$BINDIR" CONTAINER_RUNTIME_OVERRIDE=wslc ENABLE_OBI=true \
+		"$pwsh_bin" -NoProfile -File ./run-lgtm.ps1 -DryRun
+	assert_output_contains 'which WSL containers (wslc) does not support'
+}
+
+@test "powershell launcher keeps --init for docker and uses localhost for podman" {
+	pwsh_bin=$(command -v pwsh) || skip "pwsh not installed"
+	cd "$TESTDIR/work" || return 1
+	run env PATH="$BINDIR" CONTAINER_RUNTIME_OVERRIDE=docker \
+		"$pwsh_bin" -NoProfile -File ./run-lgtm.ps1 -DryRun
+	[ "$status" -eq 0 ]
+	assert_output_contains 'runtime=docker'
+	assert_output_contains 'arg=--init'
+
+	run env PATH="$BINDIR" CONTAINER_RUNTIME_OVERRIDE=podman \
+		"$pwsh_bin" -NoProfile -Command \
+		'& ./run-lgtm.ps1 -ReleaseTag 1.2.3 -UseLocalImage $true -DryRun'
+	[ "$status" -eq 0 ]
+	assert_output_contains 'image=localhost/grafana/otel-lgtm:1.2.3'
+}
+
+@test "powershell launcher rejects container override off macOS" {
+	pwsh_bin=$(command -v pwsh) || skip "pwsh not installed"
+	[ "$(uname -s)" != "Darwin" ] || skip "container override is valid on macOS"
+	cd "$TESTDIR/work" || return 1
+	run env PATH="$BINDIR" CONTAINER_RUNTIME_OVERRIDE=container \
+		"$pwsh_bin" -NoProfile -File ./run-lgtm.ps1 -DryRun
+	assert_output_contains 'Invalid runtime: container'
 }

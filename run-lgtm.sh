@@ -45,20 +45,33 @@ if test -t 0; then
 fi
 
 OS=$(uname -s)
-# wslc auto-detection is gated to WSL (Linux kernel with a Microsoft signature).
-# On native Windows, use run-lgtm.ps1 / run-lgtm.cmd instead of this script.
-# CONTAINER_RUNTIME_OVERRIDE=wslc still works for any environment.
 IS_WSL=false
 if [ "$OS" = "Linux" ] && grep -qi microsoft /proc/version 2>/dev/null; then
 	IS_WSL=true
 fi
+
+resolve_wslc() {
+	if command -v wslc >/dev/null 2>&1; then
+		echo wslc
+	elif command -v wslc.exe >/dev/null 2>&1; then
+		echo wslc.exe
+	else
+		return 1
+	fi
+}
 
 if [ -n "${CONTAINER_RUNTIME_OVERRIDE:-}" ]; then
 	RUNTIME_COMMAND="$CONTAINER_RUNTIME_OVERRIDE"
 	case "$CONTAINER_RUNTIME_OVERRIDE" in
 	docker | podman) RUNTIME="$CONTAINER_RUNTIME_OVERRIDE" ;;
 	container) RUNTIME=apple_container ;;
-	wslc) RUNTIME=wslc ;;
+	wslc)
+		RUNTIME=wslc
+		if ! RUNTIME_COMMAND=$(resolve_wslc); then
+			echo "Runtime 'wslc' specified in CONTAINER_RUNTIME_OVERRIDE was not found on PATH." >&2
+			exit 1
+		fi
+		;;
 	*)
 		echo "Invalid runtime: $CONTAINER_RUNTIME_OVERRIDE (must be docker, podman, container, or wslc)"
 		exit 1
@@ -70,9 +83,8 @@ elif command -v podman >/dev/null 2>&1; then
 elif command -v docker >/dev/null 2>&1; then
 	RUNTIME=docker
 	RUNTIME_COMMAND=docker
-elif [ "$IS_WSL" = true ] && command -v wslc >/dev/null 2>&1; then
+elif [ "$IS_WSL" = true ] && RUNTIME_COMMAND=$(resolve_wslc); then
 	RUNTIME=wslc
-	RUNTIME_COMMAND=wslc
 elif [ "$OS" = "Darwin" ] && command -v container >/dev/null 2>&1; then
 	RUNTIME=apple_container
 	RUNTIME_COMMAND=container

@@ -164,6 +164,10 @@ if ((${#TTY_FLAGS[@]})); then
 	RUN_FLAGS+=("${TTY_FLAGS[@]}")
 fi
 
+if [ "$RUNTIME" = "wslc" ] && [ "$IS_WSL" = true ] && command -v wslpath >/dev/null 2>&1; then
+	LOCAL_VOLUME=$(wslpath -m "${LOCAL_VOLUME}")
+fi
+
 RUN_FLAGS+=(
 	-v "${LOCAL_VOLUME}"/grafana:/data/grafana:"${MOUNT_OPTS}"
 	-v "${LOCAL_VOLUME}"/prometheus:/data/prometheus:"${MOUNT_OPTS}"

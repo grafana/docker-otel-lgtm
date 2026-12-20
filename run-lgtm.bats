@@ -268,6 +268,26 @@ make_wsl_bin() {
 	[[ "$output" != *'arg=--init'* ]]
 }
 
+@test "wslc under WSL translates volume paths with wslpath" {
+	make_wsl_bin "$TESTDIR/wsl-path" wslc.exe
+	cat >"$TESTDIR/wsl-path/wslpath" <<'SCRIPT'
+#!/usr/bin/env bash
+if [ "${1:-}" = "-m" ]; then
+	echo "D:/mock/container"
+else
+	echo "${1:-}"
+fi
+SCRIPT
+	chmod +x "$TESTDIR/wsl-path/wslpath"
+	cd "$TESTDIR/work" || return 1
+	run env PATH="$TESTDIR/wsl-path" bash ./run-lgtm.sh latest false --dry-run
+	[ "$status" -eq 0 ]
+	assert_output_contains 'runtime=wslc.exe'
+	assert_output_contains 'arg=D:/mock/container/grafana:/data/grafana:rw'
+	assert_output_contains 'arg=D:/mock/container/prometheus:/data/prometheus:rw'
+	assert_output_contains 'arg=D:/mock/container/loki:/data/loki:rw'
+}
+
 @test "build-lgtm.sh with wslc override builds image with wslc" {
 	cd "$TESTDIR/work" || return 1
 	run env PATH="$BINDIR:$PATH" CONTAINER_RUNTIME_OVERRIDE=wslc \

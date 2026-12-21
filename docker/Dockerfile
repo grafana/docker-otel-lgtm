@@ -120,7 +120,7 @@ COPY grafana-dashboards.yaml /otel-lgtm/grafana/conf/provisioning/dashboards/
 # See https://github.com/grafana/docker-otel-lgtm/issues/2037
 RUN chgrp -R 0 /otel-lgtm && chmod -R g=u /otel-lgtm
 
-FROM docker.io/redhat/ubi9-micro:9.9@sha256:9a20f9b755ac6d976f5259bc482b244d61afc340fd3b435f4465d5b4c7ba6d50
+FROM docker.io/redhat/ubi9-micro:9.9@sha256:1e9b608b3cc00106edbb51b396c9cc4abd7f390b1bec3dbff769afd14ec12d03
 
 RUN mkdir /otel-lgtm
 WORKDIR /otel-lgtm
